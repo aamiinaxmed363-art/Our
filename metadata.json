@@ -1,0 +1,11 @@
+{
+  "name": "ZOUMFOREX",
+  "description": "Forex trading academy, 1-on-1 mentorship, VIP trade setups, and global trading community at www.zoumforex.com.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,392 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Registered ZoumForex member profile with membership tier and role metadata.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "membershipTier": {
+          "type": "string",
+          "enum": ["free", "premium"]
+        },
+        "role": {
+          "type": "string",
+          "enum": ["member", "admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "membershipTier", "role", "createdAt", "updatedAt"]
+    },
+    "Course": {
+      "title": "Course",
+      "description": "Forex education course catalog item managed by ZoumForex admin.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 800
+        },
+        "tier": {
+          "type": "string",
+          "enum": ["free", "premium"]
+        },
+        "priceUsd": {
+          "type": "number"
+        },
+        "level": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "durationLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["title", "description", "tier", "priceUsd", "level", "durationLabel", "createdBy", "createdAt", "updatedAt"]
+    },
+    "CourseLesson": {
+      "title": "CourseLesson",
+      "description": "Individual video lesson belonging to a course.",
+      "type": "object",
+      "properties": {
+        "courseId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "videoUrl": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 500
+        },
+        "duration": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "order": {
+          "type": "number"
+        },
+        "isFreePreview": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["courseId", "title", "videoUrl", "duration", "order", "isFreePreview", "createdAt"]
+    },
+    "LiveStatus": {
+      "title": "LiveStatus",
+      "description": "Public live indicator status without exposing protected stream URLs.",
+      "type": "object",
+      "properties": {
+        "isLive": {
+          "type": "boolean"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "accessLevel": {
+          "type": "string",
+          "enum": ["free", "premium"]
+        },
+        "hostName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["isLive", "title", "accessLevel", "hostName", "updatedAt"]
+    },
+    "LiveSession": {
+      "title": "LiveSession",
+      "description": "Protected live stream playback details gated by free or premium accessLevel.",
+      "type": "object",
+      "properties": {
+        "isLive": {
+          "type": "boolean"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "accessLevel": {
+          "type": "string",
+          "enum": ["free", "premium"]
+        },
+        "streamUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "hostName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "startedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["isLive", "title", "accessLevel", "streamUrl", "hostName", "startedBy", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Real-time member community chat message.",
+      "type": "object",
+      "properties": {
+        "authorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "authorTier": {
+          "type": "string",
+          "enum": ["free", "premium", "admin"]
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "channel": {
+          "type": "string",
+          "enum": ["community", "live"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["authorId", "authorName", "authorTier", "text", "channel", "createdAt"]
+    },
+    "CoachingRequest": {
+      "title": "CoachingRequest",
+      "description": "1-on-1 forex coaching session request submitted by a member.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "preferredSchedule": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "scheduled", "completed"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "fullName", "email", "topic", "preferredSchedule", "status", "createdAt"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Member support inquiry submitted through the Support Center.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 140
+        },
+        "message": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "resolved"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "fullName", "email", "subject", "message", "status", "createdAt"]
+    },
+    "LiveRecording": {
+      "title": "LiveRecording",
+      "description": "Recorded live trading stream replay saved for members who missed the live broadcast.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "videoUrl": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 500
+        },
+        "accessLevel": {
+          "type": "string",
+          "enum": ["free", "premium"]
+        },
+        "duration": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "hostName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["title", "videoUrl", "accessLevel", "duration", "hostName", "createdBy", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles containing membership tier, email, and role."
+    },
+    "/courses/{courseId}": {
+      "schema": { "$ref": "#/entities/Course" },
+      "description": "Publicly browsable course catalog metadata."
+    },
+    "/courses/{courseId}/lessons/{lessonId}": {
+      "schema": { "$ref": "#/entities/CourseLesson" },
+      "description": "Protected video lessons gated by free vs premium membership."
+    },
+    "/liveStatus/{statusId}": {
+      "schema": { "$ref": "#/entities/LiveStatus" },
+      "description": "Public live indicator status."
+    },
+    "/liveSession/{sessionId}": {
+      "schema": { "$ref": "#/entities/LiveSession" },
+      "description": "Protected live session stream URL and metadata."
+    },
+    "/liveRecordings/{recordingId}": {
+      "schema": { "$ref": "#/entities/LiveRecording" },
+      "description": "Recorded live trading session replays available on-demand."
+    },
+    "/chatMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Real-time member community and live stream chat."
+    },
+    "/coachingRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/CoachingRequest" },
+      "description": "Private 1-on-1 coaching requests."
+    },
+    "/supportTickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "Private member support tickets."
+    }
+  }
+}

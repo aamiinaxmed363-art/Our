@@ -1,0 +1,361 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helper Functions ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email.lower() == 'aamiinaxmed363@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isPaidMember() {
+      return isVerifiedUser() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.membershipTier == 'premium';
+    }
+
+    function canReadLiveChannel() {
+      return isAdmin() || isPaidMember() || (
+        exists(/databases/$(database)/documents/liveStatus/current) &&
+        get(/databases/$(database)/documents/liveStatus/current).data.accessLevel == 'free'
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'membershipTier', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'membershipTier', 'role', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.membershipTier in ['free', 'premium']
+        && data.role in ['member', 'admin']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCourse(data) {
+      return data.keys().hasAll(['title', 'description', 'tier', 'priceUsd', 'level', 'durationLabel', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'description', 'tier', 'priceUsd', 'level', 'durationLabel', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 120
+        && data.description is string && data.description.size() >= 5 && data.description.size() <= 800
+        && data.tier in ['free', 'premium']
+        && data.priceUsd is number && data.priceUsd >= 0 && data.priceUsd <= 100000
+        && data.level is string && data.level.size() >= 2 && data.level.size() <= 60
+        && data.durationLabel is string && data.durationLabel.size() >= 2 && data.durationLabel.size() <= 60
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLesson(data) {
+      return data.keys().hasAll(['courseId', 'title', 'videoUrl', 'duration', 'order', 'isFreePreview', 'createdAt'])
+        && data.keys().hasOnly(['courseId', 'title', 'videoUrl', 'duration', 'order', 'isFreePreview', 'createdAt'])
+        && isValidId(data.courseId)
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 140
+        && data.videoUrl is string && data.videoUrl.size() >= 5 && data.videoUrl.size() <= 500
+        && data.duration is string && data.duration.size() >= 2 && data.duration.size() <= 40
+        && data.order is number && data.order >= 1 && data.order <= 500
+        && data.isFreePreview is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidLiveStatus(data) {
+      return data.keys().hasAll(['isLive', 'title', 'accessLevel', 'hostName', 'updatedAt'])
+        && data.keys().hasOnly(['isLive', 'title', 'accessLevel', 'hostName', 'updatedAt'])
+        && data.isLive is bool
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 140
+        && data.accessLevel in ['free', 'premium']
+        && data.hostName is string && data.hostName.size() >= 2 && data.hostName.size() <= 80
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLiveSession(data) {
+      return data.keys().hasAll(['isLive', 'title', 'accessLevel', 'streamUrl', 'hostName', 'startedBy', 'updatedAt'])
+        && data.keys().hasOnly(['isLive', 'title', 'accessLevel', 'streamUrl', 'hostName', 'startedBy', 'updatedAt'])
+        && data.isLive is bool
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 140
+        && data.accessLevel in ['free', 'premium']
+        && data.streamUrl is string && data.streamUrl.size() <= 500
+        && data.hostName is string && data.hostName.size() >= 2 && data.hostName.size() <= 80
+        && isValidId(data.startedBy)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll(['authorId', 'authorName', 'authorTier', 'text', 'channel', 'createdAt'])
+        && data.keys().hasOnly(['authorId', 'authorName', 'authorTier', 'text', 'channel', 'createdAt'])
+        && isValidId(data.authorId)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
+        && data.authorTier in ['free', 'premium', 'admin']
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 600
+        && data.channel in ['community', 'live']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCoachingRequest(data) {
+      return data.keys().hasAll(['userId', 'fullName', 'email', 'topic', 'preferredSchedule', 'status', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'fullName', 'email', 'topic', 'preferredSchedule', 'status', 'createdAt'])
+        && isValidId(data.userId)
+        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 80
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.topic is string && data.topic.size() >= 3 && data.topic.size() <= 200
+        && data.preferredSchedule is string && data.preferredSchedule.size() >= 2 && data.preferredSchedule.size() <= 120
+        && data.status in ['pending', 'scheduled', 'completed']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSupportTicket(data) {
+      return data.keys().hasAll(['userId', 'fullName', 'email', 'subject', 'message', 'status', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'fullName', 'email', 'subject', 'message', 'status', 'createdAt'])
+        && isValidId(data.userId)
+        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 80
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.subject is string && data.subject.size() >= 3 && data.subject.size() <= 140
+        && data.message is string && data.message.size() >= 5 && data.message.size() <= 1000
+        && data.status in ['open', 'resolved']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidLiveRecording(data) {
+      return data.keys().hasAll(['title', 'videoUrl', 'accessLevel', 'duration', 'hostName', 'createdBy', 'createdAt'])
+        && data.keys().hasOnly(['title', 'videoUrl', 'accessLevel', 'duration', 'hostName', 'createdBy', 'createdAt'])
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 140
+        && data.videoUrl is string && data.videoUrl.size() >= 5 && data.videoUrl.size() <= 500
+        && data.accessLevel in ['free', 'premium']
+        && data.duration is string && data.duration.size() >= 2 && data.duration.size() <= 40
+        && data.hostName is string && data.hostName.size() >= 2 && data.hostName.size() <= 80
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Admin markers
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    // 2. Users (PII protected: owner or admin only)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().role in ['member', 'admin'] && incoming().membershipTier in ['free', 'premium']) ||
+          (!isAdmin() && incoming().role == 'member' && incoming().membershipTier == 'free')
+        );
+      allow update: if isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'membershipTier', 'role', 'updatedAt'])) ||
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']))
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // 3. Courses (catalog public read, admin write)
+    match /courses/{courseId} {
+      allow get: if isValidId(courseId);
+      allow list: if true;
+      allow create: if isValidId(courseId)
+        && isAdmin()
+        && isValidCourse(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(courseId)
+        && isAdmin()
+        && isValidCourse(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'tier', 'priceUsd', 'level', 'durationLabel', 'updatedAt']);
+      allow delete: if isValidId(courseId) && isAdmin();
+
+      // Lessons subcollection (Master Gate: checks parent course tier)
+      match /lessons/{lessonId} {
+        allow get: if isValidId(courseId) && isValidId(lessonId) && (
+          isAdmin() ||
+          isPaidMember() ||
+          get(/databases/$(database)/documents/courses/$(courseId)).data.tier == 'free' ||
+          existing().isFreePreview == true
+        );
+        allow list: if isValidId(courseId) && (
+          isAdmin() ||
+          isPaidMember() ||
+          get(/databases/$(database)/documents/courses/$(courseId)).data.tier == 'free' ||
+          existing().isFreePreview == true
+        );
+        allow create: if isValidId(courseId) && isValidId(lessonId)
+          && isAdmin()
+          && exists(/databases/$(database)/documents/courses/$(courseId))
+          && isValidLesson(incoming())
+          && incoming().courseId == courseId
+          && incoming().createdAt == request.time;
+        allow update: if isValidId(courseId) && isValidId(lessonId)
+          && isAdmin()
+          && isValidLesson(incoming())
+          && incoming().courseId == existing().courseId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'videoUrl', 'duration', 'order', 'isFreePreview']);
+        allow delete: if isValidId(courseId) && isValidId(lessonId) && isAdmin();
+      }
+    }
+
+    // 4. Public Live Status (safe non-secret indicator)
+    match /liveStatus/{statusId} {
+      allow get: if isValidId(statusId);
+      allow list: if true;
+      allow create, update: if isValidId(statusId)
+        && isAdmin()
+        && isValidLiveStatus(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(statusId) && isAdmin();
+    }
+
+    // 5. Protected Live Session (streamUrl gated by accessLevel)
+    match /liveSession/{sessionId} {
+      allow get: if isValidId(sessionId) && (
+        isAdmin() ||
+        (resource != null && existing().accessLevel == 'free') ||
+        isPaidMember()
+      );
+      allow list: if false;
+      allow create, update: if isValidId(sessionId)
+        && isAdmin()
+        && isValidLiveSession(incoming())
+        && incoming().startedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(sessionId) && isAdmin();
+    }
+
+    // 6. Real-Time Member Chat (channel-enforced)
+    match /chatMessages/{messageId} {
+      allow get: if isValidId(messageId) && isVerifiedUser() && (
+        existing().channel == 'community' ||
+        (existing().channel == 'live' && canReadLiveChannel())
+      );
+      allow list: if isVerifiedUser() && (
+        existing().channel == 'community' ||
+        (existing().channel == 'live' && canReadLiveChannel())
+      );
+      allow create: if isValidId(messageId)
+        && isVerifiedUser()
+        && isValidChatMessage(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time
+        && (
+          incoming().channel == 'community' ||
+          (incoming().channel == 'live' && canReadLiveChannel())
+        )
+        && (
+          (isAdmin() && incoming().authorTier == 'admin') ||
+          (isPaidMember() && !isAdmin() && incoming().authorTier == 'premium') ||
+          (!isPaidMember() && !isAdmin() && incoming().authorTier == 'free')
+        );
+      allow update: if false;
+      allow delete: if isValidId(messageId) && (isAdmin() || (isVerifiedUser() && existing().authorId == request.auth.uid));
+    }
+
+    // 7. Coaching Requests (PII isolated to owner or admin)
+    match /coachingRequests/{requestId} {
+      allow get: if isValidId(requestId) && (isAdmin() || (isVerifiedUser() && existing().userId == request.auth.uid));
+      allow list: if isAdmin() || (isVerifiedUser() && existing().userId == request.auth.uid);
+      allow create: if isValidId(requestId)
+        && isVerifiedUser()
+        && isValidCoachingRequest(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(requestId)
+        && isAdmin()
+        && isValidCoachingRequest(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isValidId(requestId) && isAdmin();
+    }
+
+    // 8. Support Tickets (PII isolated to owner or admin)
+    match /supportTickets/{ticketId} {
+      allow get: if isValidId(ticketId) && (isAdmin() || (isVerifiedUser() && existing().userId == request.auth.uid));
+      allow list: if isAdmin() || (isVerifiedUser() && existing().userId == request.auth.uid);
+      allow create: if isValidId(ticketId)
+        && isVerifiedUser()
+        && isValidSupportTicket(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'open'
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(ticketId)
+        && isAdmin()
+        && isValidSupportTicket(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isValidId(ticketId) && isAdmin();
+    }
+
+    // 9. Live Recordings (Public replays catalog, gated playback for premium)
+    match /liveRecordings/{recordingId} {
+      allow get: if isValidId(recordingId) && (
+        isAdmin() ||
+        isPaidMember() ||
+        (resource != null && existing().accessLevel == 'free')
+      );
+      allow list: if true;
+      allow create: if isValidId(recordingId)
+        && isAdmin()
+        && isValidLiveRecording(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(recordingId)
+        && isAdmin()
+        && isValidLiveRecording(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'videoUrl', 'accessLevel', 'duration', 'hostName']);
+      allow delete: if isValidId(recordingId) && isAdmin();
+    }
+  }
+}
